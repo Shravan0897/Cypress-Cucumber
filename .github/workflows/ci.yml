@@ -1,0 +1,61 @@
+name: e2e-tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+  workflow_dispatch:
+
+# Cancel older runs for the same branch to save time
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cypress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.x" # use 20.x if you prefer LTS
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm install
+
+      # Optional: see Cypress cache location / versions
+      - name: Show Cypress cache
+        run: |
+          npx cypress cache path
+          npx cypress cache list || true
+
+      - name: Run Cypress (headless)
+        run: npx cypress run
+        env:
+          # matches your project’s baseUrl usage
+          CYPRESS_baseUrl: https://the-internet.herokuapp.com
+          CI: true
+
+      # Artifacts are handy when something fails
+      - name: Upload screenshots (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-screenshots
+          path: cypress/screenshots
+          if-no-files-found: ignore
+
+      - name: Upload videos (always)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-videos
+          path: cypress/videos
+          if-no-files-found: ignore
